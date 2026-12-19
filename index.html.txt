@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Equation Solver | CE351 Final Project</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+        body {
+            max-width: 700px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+            background: #f5f7fa;
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+        }
+        .card {
+            background: white;
+            padding: 2rem;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 1.5rem;
+        }
+        label {
+            display: block;
+            margin: 1rem 0 0.3rem;
+            font-weight: bold;
+            color: #34495e;
+        }
+        input, button {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+        button {
+            background: #2980b9;
+            color: white;
+            border: none;
+            margin-top: 1.2rem;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover {
+            background: #1a5276;
+        }
+        .result {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: #e8f4f8;
+            border-left: 4px solid #2980b9;
+            border-radius: 5px;
+            display: none;
+        }
+        .example {
+            background: #f8f9fa;
+            padding: 0.8rem;
+            border-radius: 5px;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🔢 Numerical Equation Solver</h1>
+    <p style="text-align:center; color:#666;">CE351 — Numerical Solutions for CE</p>
+
+    <div class="card">
+        <h3>Enter Your Equation</h3>
+        
+        <label for="equation">f(x) = </label>
+        <input type="text" id="equation" placeholder="e.g., x^2 - 4 or x^3 - x - 2">
+        <div class="example">
+            <strong>Examples:</strong><br>
+            • x^2 - 9 &nbsp;&nbsp;(Root at x = 3)<br>
+            • x^3 - 2*x - 5 &nbsp;&nbsp;(Root near x = 2.0946)<br>
+            • Math.exp(x) - x - 3 &nbsp;&nbsp;(Use Math. for functions)
+        </div>
+
+        <label for="a">Lower Bound (a):</label>
+        <input type="number" id="a" step="0.001" placeholder="e.g., 2">
+
+        <label for="b">Upper Bound (b):</label>
+        <input type="number" id="b" step="0.001" placeholder="e.g., 3">
+
+        <label for="tolerance">Tolerance:</label>
+        <input type="number" id="tolerance" value="0.0001" step="0.00001">
+
+        <button onclick="solve()">SOLVE EQUATION</button>
+
+        <div class="result" id="result">
+            <h4>✅ Solution</h4>
+            <p id="method"><strong>Method Used:</strong> Bisection Method</p>
+            <p id="root"><strong>Approximate Root (x):</strong> </p>
+            <p id="iterations"><strong>Iterations:</strong> </p>
+            <p id="fx"><strong>f(x) at root:</strong> </p>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>📌 How It Works — Bisection Method</h3>
+        <p><strong>Principle:</strong> If f(a) and f(b) have opposite signs, the root lies between a and b. We repeatedly bisect the interval and keep the half that contains the root.</p>
+        <p><strong>Formula:</strong> x = (a + b) / 2</p>
+        <p><strong>Stopping Condition:</strong> When |b - a| &lt; tolerance</p>
+    </div>
+
+<script>
+// Convert user-friendly math to JavaScript
+function parseEquation(expr, x) {
+    try {
+        // Replace common notation
+        let jsExpr = expr
+            .replace(/\^/g, '**')                     // x^2 → x**2
+            .replace(/exp\(/g, 'Math.exp(')          // exp( → Math.exp(
+            .replace(/sin\(/g, 'Math.sin(')
+            .replace(/cos\(/g, 'Math.cos(')
+            .replace(/log\(/g, 'Math.log(')
+            .replace(/sqrt\(/g, 'Math.sqrt(')
+            .replace(/pi/gi, 'Math.PI');
+        
+        return eval(jsExpr);
+    } catch (err) {
+        return NaN;
+    }
+}
+
+// Bisection Method Implementation
+function bisectionMethod(equation, a, b, tol) {
+    let iter = 0;
+    let maxIter = 100;
+    let results = [];
+
+    let fa = parseEquation(equation, a);
+    let fb = parseEquation(equation, b);
+
+    // Check if root exists in interval
+    if (fa * fb >= 0) {
+        return { error: "f(a) and f(b) must have opposite signs! Choose different a and b." };
+    }
+
+    while ((b - a) / 2 > tol && iter < maxIter) {
+        let c = (a + b) / 2;
+        let fc = parseEquation(equation, c);
+
+        results.push({ iter: iter+1, a: a.toFixed(5), b: b.toFixed(5), c: c.toFixed(5), fc: fc.toFixed(5) });
+
+        if (Math.abs(fc) < 1e-10) {
+            a = c; b = c; break;
+        }
+
+        if (fa * fc < 0) {
+            b = c;
+            fb = fc;
+        } else {
+            a = c;
+            fa = fc;
+        }
+        iter++;
+    }
+
+    let root = (a + b) / 2;
+    return {
+        root: root.toFixed(6),
+        iterations: iter,
+        fRoot: parseEquation(equation, root).toExponential(4),
+        error: null
+    };
+}
+
+// Main Solve Function
+function solve() {
+    const equation = document.getElementById('equation').value;
+    const a = parseFloat(document.getElementById('a').value);
+    const b = parseFloat(document.getElementById('b').value);
+    const tol = parseFloat(document.getElementById('tolerance').value);
+    const resultDiv = document.getElementById('result');
+
+    if (!equation || isNaN(a) || isNaN(b)) {
+        alert("Please fill in all fields!");
+        return;
+    }
+
+    const result = bisectionMethod(equation, a, b, tol);
+
+    if (result.error) {
+        alert(result.error);
+        resultDiv.style.display = 'none';
+        return;
+    }
+
+    document.getElementById('root').innerHTML = `<strong>Approximate Root (x):</strong> ${result.root}`;
+    document.getElementById('iterations').innerHTML = `<strong>Iterations:</strong> ${result.iterations}`;
+    document.getElementById('fx').innerHTML = `<strong>f(x) at root:</strong> ${result.fRoot}`;
+    resultDiv.style.display = 'block';
+}
+</script>
+</body>
+</html>
